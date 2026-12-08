@@ -168,7 +168,9 @@ def _build_timeline(job_dir: Path, job: dict) -> list[dict]:
                 break
         else:
             if ps == stage:
-                timeline.append({"stage": ps, "state": "current", "at": at})
+                # A merged job has finished the line; a merging one is still on it.
+                state = "done" if ps == "merged" and not merging else "current"
+                timeline.append({"stage": ps, "state": state, "at": at})
             elif _stage_before(ps, stage):
                 timeline.append({"stage": ps, "state": "done", "at": at})
             else:
@@ -543,7 +545,7 @@ def _render_line(timeline: list[dict], E) -> str:
         if state == "exit":
             label, xcls = _EXIT_LABEL.get(stage, (stage, "x-fail"))
             out.append(f'<li class="st st-exit {xcls}"{title}>{E(label)}</li>')
-        elif state == "current" and stage == "merged":
+        elif state == "done" and stage == "merged":
             out.append(f'<li class="st st-merged"{title}>{E(stage)}</li>')
         elif state == "current":
             out.append(f'<li class="st st-current"{title} aria-current="step">'

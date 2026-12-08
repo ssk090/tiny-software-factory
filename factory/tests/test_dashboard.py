@@ -130,6 +130,14 @@ class TestReadJob(unittest.TestCase):
         assert states == {"intake": "done", "spec": "done", "build": "done",
                           "review": "done", "approve": "done", "merged": "current"}
 
+    def test_merged_timeline_marks_merge_done(self):
+        job_dir = make_job(self.tmp, stage="merged",
+                           files={"spec.md": "s", "build.md": "b", "decision.md": "APPROVE\n\nok"},
+                           rounds={1: {"code-review": "PASS"}})
+        states = {t["stage"]: t["state"] for t in dash.read_job(job_dir)["timeline"]}
+        assert states == {"intake": "done", "spec": "done", "build": "done",
+                          "review": "done", "approve": "done", "merged": "done"}
+
     def test_build_blocked_needs_human_empty_round_stops_at_build(self):
         job_dir = make_job(self.tmp, stage="needs-human",
                            files={"spec.md": "s", "build.md": "STATUS: BLOCKED\n\nx",
@@ -421,12 +429,19 @@ class TestRender(unittest.TestCase):
         self.assertNotIn('class="checks checks-fail"', html)
 
     def test_rejected_and_merged_classes(self):
-        tl_m = [{"stage": "merged", "state": "current", "at": None}]
+        tl_m = [{"stage": "merged", "state": "done", "at": None}]
         tl_r = [{"stage": "rejected", "state": "exit", "at": None}]
         html = dash.render([self._view(stage="merged", timeline=tl_m)], self.NOW, None)
         self.assertIn('class="st st-merged"', html)
         html = dash.render([self._view(stage="rejected", timeline=tl_r)], self.NOW, None)
         self.assertIn('class="st st-exit x-fail"', html)
+
+    def test_merging_is_not_drawn_as_merged(self):
+        tl = [{"stage": "approve", "state": "done", "at": None},
+              {"stage": "merged", "state": "current", "at": None}]
+        html = dash.render([self._view(stage="merging", timeline=tl)], self.NOW, None)
+        self.assertNotIn('class="st st-merged"', html)
+        self.assertIn('class="st st-current" aria-current="step"', html)
 
     def test_needs_you_and_needs_wait_card_classes(self):
         html = dash.render([self._view(stage="needs-human", needs="you", note="why")], self.NOW, None)
